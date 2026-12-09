@@ -1,0 +1,1 @@
+{"identifier":"orb-panel","description":"Local control panel. No core window or filesystem permissions.","windows":["panel"],"permissions":[]}

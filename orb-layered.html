@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>光环对照 · 分层眼球</title><style>
+*{box-sizing:border-box}body{margin:0;background:#090e15;color:#dae5ef;font:15px/1.5 system-ui,sans-serif}main{max-width:1120px;margin:8vh auto;padding:16px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:24px;margin:0}p{color:#a9b9ca}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}figure{margin:0;background:#000;border:1px solid #293341;border-radius:10px;overflow:hidden}figcaption{padding:8px 14px;background:#111a24}img,canvas{display:block;width:100%;height:auto;aspect-ratio:4/3}button{background:#16283b;color:#dbeeff;border:1px solid #40556b;padding:7px 14px;border-radius:8px;cursor:pointer}a{color:#9ac9eb}@media(max-width:650px){main{margin:0 auto}section{grid-template-columns:1fr}}
+</style><main><header><h1>同一个光环，两种画面</h1><button id="play">暂停新版</button></header><p>左为原素材，右为程序绘制。留意白环的厚薄，以及右下高光和蓝色虹膜的相对位置。</p><section><figure><figcaption>01　原 GIF</figcaption><img src="image.gif" alt="原始光环动画"></figure><figure><figcaption>02　分层眼球</figcaption><canvas width="640" height="480" aria-label="分层重绘的眼球动画"></canvas></figure></section><footer><p>新版周期 4.2 秒 · 暂停仅影响新版</p><a href="orb-study.html">上一版复刻 ↗</a></footer></main><script>
+const g=document.querySelector('canvas').getContext('2d'),tau=2*Math.PI;
+function disk(x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,tau);g.fill()}
+function field(x,y,r,stops){const f=g.createRadialGradient(x,y,0,x,y,r);for(const [u,c] of stops)f.addColorStop(u,c);disk(x,y,r,f)}
+function render(ms){const t=(ms%4200)/4200,phase=t*tau;
+ // Shared pulse, with delays measured in fractions of the short beat.
+ const pulse=lag=>.76*Math.cos(phase*3-lag)+.24*Math.cos(phase*4-lag);
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,640,480);g.translate(319,241);
+ // Broad blue spill behind the shell; keep the rim distinct from the haze.
+ for(let j=0;j<56;j++){const a=j*tau/56,r=141+4*Math.sin(4*a+phase),w=72+10*Math.cos(7*a-phase)+9*Math.sin(3*a);field(r*Math.cos(a),r*Math.sin(a),w,[[0,'rgba(38,124,211,.40)'],[.45,'rgba(14,80,160,.26)'],[1,'rgba(0,25,81,0)']])}
+ field(0,0,149,[[0,'#12365c'],[.73,'#0a3067'],[.94,'#103e76'],[.979,'#144578'],[.985,'#5289b8'],[1,'rgba(52,117,178,.26)']]);
+ g.save();g.rotate(.05+phase/4);g.fillStyle='#092c5f';g.beginPath();g.roundRect(-94,-94,188,188,5);g.fill();disk(0,0,106,'#092c5f');g.restore();
+ // White is a solid disc. Its exposed area, not a stroke width, forms the ring.
+ const white=94+4*pulse(0),iris=67+3.3*pulse(.22),mid=(50+2.7*pulse(.42))/50,pupil=39+2.2*pulse(.79);
+ field(0,0,white+12,[[0,'#c3dfef'],[.86,'#b0d8ff'],[.93,'rgba(74,144,208,.45)'],[1,'rgba(30,94,162,0)']]);
+ field(0,0,white,[[0,'#eee1df'],[.96,'#eadbdf'],[1,'#d5e2ed']]);
+ field(0,0,iris,[[0,'#91b4dc'],[.93,'#9bbde2'],[1,'#c3d4e4']]);
+ g.save();g.scale(mid,mid);field(0,0,50,[[0,'#346fad'],[.94,'#3279b6'],[1,'#b4d4ee']]);g.restore();
+ field(0,0,pupil,[[0,'#104580'],[.89,'#0b3c71'],[1,'#194f86']]);
+ // Both parts of the highlight inherit exactly the middle iris transform.
+ g.save();g.scale(mid,mid);field(22,35,35,[[0,'#fff0e9'],[.52,'#ece5e7'],[.66,'rgba(153,206,247,.82)'],[1,'rgba(65,146,224,0)']]);field(22,35,20.5,[[0,'#f5e6e1'],[.91,'#f2e3df'],[1,'#dce2e9']]);g.restore();}
+const btn=document.querySelector('#play');let elapsed=0,start=performance.now(),playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,id;function tick(now){render(elapsed+now-start);id=requestAnimationFrame(tick)}function sync(){btn.textContent=playing?'暂停新版':'播放新版';if(playing){start=performance.now();id=requestAnimationFrame(tick)}else render(elapsed)}btn.onclick=()=>{if(playing){elapsed=(elapsed+performance.now()-start)%4200;cancelAnimationFrame(id)}playing=!playing;sync()};render(0);sync();
+</script></html>

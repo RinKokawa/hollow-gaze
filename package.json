@@ -1,0 +1,1 @@
+{"name":"floatingball","version":"0.1.0","private":true,"scripts":{"build:ui":"tsc --project tsconfig.json","desktop":"npm run build:ui && cargo run --manifest-path src-tauri/Cargo.toml","build":"npm run build:ui && cargo build --release --manifest-path src-tauri/Cargo.toml"},"devDependencies":{"typescript":"~5.9.3"}}
