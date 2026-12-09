@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>蓝色光环</title><style>*{box-sizing:border-box}body{margin:0;background:#000;display:grid;place-items:center;min-height:100vh}canvas{width:min(100vw,133.33vh);height:auto;display:block}</style><canvas width="960" height="720" aria-label="蓝色光环呼吸动画"></canvas><script>
+const c=document.querySelector('canvas').getContext('2d'),tau=Math.PI*2;
+function disc(x,y,r,fill){c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=fill;c.fill()}
+function halo(x,y,r,stops){const g=c.createRadialGradient(x,y,0,x,y,r);for(const [p,color] of stops)g.addColorStop(p,color);disc(x,y,r,g)}
+function ring(r,w,color){c.beginPath();c.arc(0,0,r,0,tau);c.lineWidth=w;c.strokeStyle=color;c.stroke()}
+function draw(ms){const t=ms*.001,p=Math.sin(t*1.7);c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,960,720);c.translate(480,357);c.scale(1.5,1.5);
+// Soft, irregular light spilling from behind the shell.
+c.save();c.globalCompositeOperation='screen';for(let i=0;i<56;i++){const a=i*tau/56,r=134+6*Math.sin(5*a+t),s=68+16*Math.sin(9*a-t)+12*Math.cos(3*a+t);halo(r*Math.cos(a),r*Math.sin(a),s,[[0,'rgba(46,144,248,.28)'],[.45,'rgba(27,100,205,.14)'],[1,'rgba(4,26,89,0)']])}c.restore();
+c.save();c.scale(1+.012*p,1+.012*p);halo(0,0,149,[[0,'#062147'],[.65,'#041932'],[.9,'#0a3268'],[.98,'#103e74'],[1,'#3977a8']]);
+// Low-contrast facets on the dark outer rim.
+for(let i=0;i<14;i++){let a=i*tau/14+t*.09,b=a+tau/14;c.beginPath();c.moveTo(144*Math.cos(a),144*Math.sin(a));c.lineTo(144*Math.cos(b),144*Math.sin(b));c.lineTo(102*Math.cos(a+.13),102*Math.sin(a+.13));c.fillStyle=`rgba(36,90,146,${.11+.08*Math.sin(i+t)})`;c.fill()}
+c.translate(1+2*Math.sin(t),2*p);halo(0,0,105,[[0,'#082c54'],[.45,'#093c67'],[.65,'#649ccc'],[.88,'#afc9e1'],[1,'rgba(55,131,208,0)']]);c.shadowColor='#9ccfff';c.shadowBlur=8+3*p;ring(83+2*p,23,'#f1deda');c.shadowBlur=0;ring(59,10,'#8cb6db');ring(48,7,'#457fb2');halo(0,0,44,[[0,'#062445'],[.85,'#083457'],[1,'#124f81']]);let x=25+2*Math.sin(t),y=35+2*p;halo(x,y,40,[[0,'#e9f5ff'],[.48,'#c1e2f8'],[.62,'rgba(79,163,235,.72)'],[1,'rgba(31,102,197,0)']]);disc(x,y,20+1.6*p,'#f3e1de');c.restore();if(!still)requestAnimationFrame(draw)}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;draw(0);
+</script></html>
