@@ -1,6 +1,45 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use tauri::{menu::{Menu, MenuItem}, tray::TrayIconBuilder, Emitter, Manager};
 
+use std::sync::atomic::{AtomicBool, Ordering};
+static ORB_PRESSED: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+async fn press_orb(window: tauri::WebviewWindow, x: f64, y: f64) -> Result<(), String> {
+    if window.label() != "main" || !(0.0..=1.0).contains(&x) || !(0.0..=1.0).contains(&y) { return Err("invalid orb press".into()); }
+    #[cfg(not(windows))]
+    return window.start_dragging().map_err(|e| e.to_string());
+    #[cfg(windows)]
+    tauri::async_runtime::spawn_blocking(move || {
+        use windows_sys::Win32::UI::{Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON}, WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON}};
+        if ORB_PRESSED.swap(true, Ordering::SeqCst) { return Ok(()); }
+        let result = (|| -> Result<(), String> {
+            let size = window.inner_size().map_err(|e| e.to_string())?;
+            let origin = window.inner_position().map_err(|e| e.to_string())?;
+            let anchor = (origin.x as f64 + x * size.width as f64, origin.y as f64 + y * size.height as f64);
+            let threshold = 5.0 * window.scale_factor().map_err(|e| e.to_string())?;
+            let button = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } == 0 { VK_LBUTTON } else { VK_RBUTTON };
+            let mut dragged = false;
+            loop {
+                let p = window.cursor_position().map_err(|e| e.to_string())?;
+                let down = unsafe { GetAsyncKeyState(button as i32) } < 0;
+                dragged |= (p.x-anchor.0).hypot(p.y-anchor.1) >= threshold;
+                if dragged {
+                    let size = window.inner_size().map_err(|e| e.to_string())?;
+                    let pos = tauri::PhysicalPosition::new((p.x-x*size.width as f64).round() as i32, (p.y-y*size.height as f64).round() as i32);
+                    if window.outer_position().map_err(|e| e.to_string())? != pos { window.set_position(pos).map_err(|e| e.to_string())?; }
+                }
+                if !down { break; }
+                std::thread::sleep(std::time::Duration::from_millis(12));
+            }
+            if !dragged { open_panel(window)?; }
+            Ok(())
+        })();
+        ORB_PRESSED.store(false, Ordering::SeqCst);
+        result
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn open_panel(window: tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != "main" { return Err("仅悬浮球可打开面板".into()); }
@@ -41,7 +80,7 @@ fn main() {
         "--character=fairy" => Some("fairy"),
         _ => None,
     });
-    tauri::Builder::default().invoke_handler(tauri::generate_handler![open_panel, panel_action])
+    tauri::Builder::default().invoke_handler(tauri::generate_handler![press_orb, open_panel, panel_action])
     .on_window_event(|win, event| {
         if win.label()=="panel" {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = win.hide(); }
@@ -78,7 +117,7 @@ fn main() {
                 let dx = p.x - origin.x as f64 - size.width as f64 / 2.0;
                 let dy = p.y - origin.y as f64 - size.height as f64 / 2.0;
                 let distance = dx.hypot(dy);
-                let outside = distance > radius;
+                let outside = distance > radius && !ORB_PRESSED.load(Ordering::SeqCst);
                 // Share only the bounded direction, never absolute desktop coordinates.
                 let denom = distance.hypot((radius * 1.8).max(1.0));
                 let gaze = [(100.0 * dx / denom).round() as i16, (100.0 * dy / denom).round() as i16];

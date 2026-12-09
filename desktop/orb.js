@@ -188,29 +188,14 @@ else {
         gaze.ty = y / d;
     });
 }
-let press;
 canvas.onpointerdown = e => {
     if (e.button !== 0 || !e.isPrimary || Math.hypot(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2) > Math.min(innerWidth, innerHeight) / 3)
         return;
-    press = { id: e.pointerId, x: e.screenX, y: e.screenY };
-    canvas.setPointerCapture(e.pointerId);
-};
-canvas.onpointermove = e => {
-    if (press?.id !== e.pointerId || Math.hypot(e.screenX - press.x, e.screenY - press.y) < 5)
-        return;
-    press = undefined;
-    canvas.releasePointerCapture(e.pointerId);
+    // Hand off on press, before the pointer can leave the tiny transparent webview.
+    e.preventDefault();
     if (typeof __TAURI__ !== 'undefined')
-        void __TAURI__.window.getCurrentWindow().startDragging().catch(console.error);
+        void __TAURI__.core.invoke('press_orb', { x: e.clientX / innerWidth, y: e.clientY / innerHeight }).catch(console.error);
 };
-canvas.onpointerup = e => {
-    if (press?.id !== e.pointerId)
-        return;
-    press = undefined;
-    if (typeof __TAURI__ !== 'undefined')
-        void __TAURI__.core.invoke('open_panel').catch(console.error);
-};
-canvas.onpointercancel = canvas.onlostpointercapture = () => { press = undefined; };
 if (typeof __TAURI__ !== 'undefined')
     void __TAURI__.event.listen('character-change', e => select(e.payload)).catch(console.error);
 let manualFrame = 0;

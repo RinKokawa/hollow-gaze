@@ -106,7 +106,7 @@ let timer=0;
 function schedule(){clearInterval(timer);draw(0);if(!document.hidden&&!reduced.matches)timer=window.setInterval(()=>draw(performance.now()),1000/30);}
 select(preview ?? localStorage.getItem('character') ?? 'fairy');
 schedule();reduced.onchange=schedule;document.onvisibilitychange=schedule;window.onresize=()=>draw(reduced.matches?0:performance.now());
-declare const __TAURI__:{core:{invoke(command:string):Promise<unknown>},event:{listen(name:string,fn:(e:{payload:unknown})=>void):Promise<unknown>},window:{getCurrentWindow():{startDragging():Promise<void>}}};
+declare const __TAURI__:{core:{invoke(command:string,args?:Record<string,number>):Promise<unknown>},event:{listen(name:string,fn:(e:{payload:unknown})=>void):Promise<unknown>},window:{getCurrentWindow():{startDragging():Promise<void>}}};
 if(typeof __TAURI__!=='undefined'){
   void __TAURI__.event.listen('orb-gaze',({payload})=>{
     if(!Array.isArray(payload)||payload.length!==2||!payload.every(Number.isFinite))return;
@@ -118,21 +118,12 @@ if(typeof __TAURI__!=='undefined'){
     const d=Math.hypot(x,y,Math.min(innerWidth,innerHeight)*.6);gaze.tx=x/d;gaze.ty=y/d;
   });
 }
-let press:{id:number,x:number,y:number}|undefined;
-canvas.onpointerdown=e=>{if(e.button!==0 || !e.isPrimary || Math.hypot(e.clientX-innerWidth/2,e.clientY-innerHeight/2)>Math.min(innerWidth,innerHeight)/3)return;
-  press={id:e.pointerId,x:e.screenX,y:e.screenY};canvas.setPointerCapture(e.pointerId);
+canvas.onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary || Math.hypot(e.clientX-innerWidth/2,e.clientY-innerHeight/2)>Math.min(innerWidth,innerHeight)/3)return;
+  // Hand off on press, before the pointer can leave the tiny transparent webview.
+  e.preventDefault();
+  if(typeof __TAURI__!=='undefined')void __TAURI__.core.invoke('press_orb',{x:e.clientX/innerWidth,y:e.clientY/innerHeight}).catch(console.error);
 };
-canvas.onpointermove=e=>{
-  if(press?.id!==e.pointerId || Math.hypot(e.screenX-press.x,e.screenY-press.y)<5)return;
-  press=undefined;canvas.releasePointerCapture(e.pointerId);
-  if(typeof __TAURI__!=='undefined')void __TAURI__.window.getCurrentWindow().startDragging().catch(console.error);
-};
-canvas.onpointerup=e=>{
-  if(press?.id!==e.pointerId)return;
-  press=undefined;
-  if(typeof __TAURI__!=='undefined')void __TAURI__.core.invoke('open_panel').catch(console.error);
-};
-canvas.onpointercancel=canvas.onlostpointercapture=()=>{press=undefined;};
 if(typeof __TAURI__!=='undefined')void __TAURI__.event.listen('character-change',e=>select(e.payload)).catch(console.error);
 let manualFrame=0;
 canvas.oncontextmenu=e=>{e.preventDefault();blinkNow();};
